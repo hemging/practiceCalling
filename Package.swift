@@ -8,18 +8,20 @@ import PackageDescription
 import AppleProductTypes
 
 let package = Package(
-    name: "나의 앱",
+    name: "SoftDial",
     platforms: [
         .iOS("18.1")
     ],
     products: [
         .iOSApplication(
-            name: "나의 앱",
+            name: "SoftDial",
             targets: ["AppModule"],
+            bundleIdentifier: "com.chloe.practiceCalling",
+            teamIdentifier: "67U6TYUH33",
             displayVersion: "1.0",
             bundleVersion: "1",
-            appIcon: .placeholder(icon: .carrot),
-            accentColor: .presetColor(.cyan),
+            appIcon: .asset("AppIcon"),
+            accentColor: .presetColor(.indigo),
             supportedDeviceFamilies: [
                 .pad,
                 .phone
@@ -29,7 +31,8 @@ let package = Package(
                 .landscapeRight,
                 .landscapeLeft,
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
-            ]
+            ],
+            appCategory: .healthcareFitness
         )
     ],
     targets: [
