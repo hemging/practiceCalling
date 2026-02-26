@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import SwiftData
 
 // MARK: - TTS Speaker
 
@@ -25,9 +26,8 @@ struct CallingView: View {
     let mode: PracticeMode
     let tension: Int
     let concerns: [String]
-    let onEnd: () -> Void
-
     @Environment(\.dismiss) var dismiss
+    @Environment(\.modelContext) private var modelContext
     @EnvironmentObject var navPath: NavigationPathHolder
     @StateObject private var tts = TTSSpeaker()
 
@@ -57,6 +57,10 @@ struct CallingView: View {
     // WrapUp 화면
     @State private var showWrapUp = false
     @State private var wrapUpOpacity: Double = 0
+
+    // 중복 방지
+    @State private var hasStarted = false
+    @State private var hasSaved = false
 
     // 버튼 영역
     @State private var controlsOpacity: Double = 1
@@ -217,10 +221,8 @@ struct CallingView: View {
                             typingTimer?.invalidate()
                             tts.stop()
                             print("📵 [Call] Ended by user at \(timeString(secondsElapsed))")
+                            navPath.shouldGoHome = true
                             dismiss()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                onEnd()
-                            }
                         }) {
                             Circle()
                                 .fill(Color(red: 0xEB/255, green: 0x00/255, blue: 0x00/255))
@@ -279,12 +281,35 @@ struct CallingView: View {
                     mode: mode,
                     tension: tension,
                     concerns: concerns,
-                    onConfirm: {
+                    onConfirm: { note in
+                        guard !hasSaved else { return }
+                        hasSaved = true
+                        showWrapUp = false  // 즉시 제거해서 중복 탭 원천 차단
+
+                        // 1. SwiftData 저장 (NavigationStack 안 → modelContext 정상)
+                        let record = PracticeRecord(
+                            title: scenario.title,
+                            partnerRole: scenario.partnerRole,
+                            goal: scenario.goal,
+                            mood: scenario.mood,
+                            tension: tension,
+                            concerns: concerns,
+                            mode: mode == .script ? "script" : "prompt",
+                            note: note
+                        )
+                        modelContext.insert(record)
+                        do {
+                            try modelContext.save()
+                            print("💾 [Data] Saved — \(record.title) | tension:\(record.tension) | note:\(note.isEmpty ? "(empty)" : note)")
+                        } catch {
+                            print("❌ [Data] Save failed: \(error)")
+                        }
+
                         callTimer?.invalidate()
                         tts.stop()
                         print("✅ [WrapUp] Complete — returning to Home")
 
-                        // Snapshot the current screen (WrapUp fully visible)
+                        // 2. 현재 화면 스냅샷
                         let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene
                         let window = windowScene?.windows.first(where: { $0.isKeyWindow }) ?? windowScene?.windows.first
                         var snapshotView: UIView? = nil
@@ -299,13 +324,12 @@ struct CallingView: View {
                             snapshotView = iv
                         }
 
-                        // Instantly tear down navigation — Home is now behind the snapshot
+                        // 3. CallingView pop → SummaryView가 shouldGoHome 감지해서 연쇄 dismiss
+                        navPath.shouldGoHome = true
                         UIView.setAnimationsEnabled(false)
                         dismiss()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            onEnd()
                             UIView.setAnimationsEnabled(true)
-                            // Fade out snapshot to reveal Home
                             UIView.animate(withDuration: 1.0, delay: 0.05) {
                                 snapshotView?.alpha = 0
                             } completion: { _ in
@@ -320,10 +344,13 @@ struct CallingView: View {
         .animation(.easeInOut(duration: 0.25), value: isHolding)
         .navigationBarHidden(true)
         .onAppear {
+            guard !hasStarted else { return }
+            hasStarted = true
             print("📞 [Session] Started — \(scenario.title) | Mode: \(mode == .script ? "Script" : "Prompt") | Partner: \(scenario.partnerRole)")
             let callingDuration = Double.random(in: 1.0...3.0)
             DispatchQueue.main.asyncAfter(deadline: .now() + callingDuration) {
                 withAnimation { isConnected = true }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 print("✅ [Call] Connected")
                 callTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
                     guard !isHolding else { return }
@@ -555,6 +582,7 @@ struct HoldOverlay: View {
                     progress = CGFloat(totalSeconds - countdown + 1) / CGFloat(totalSeconds)
                 } else {
                     t.invalidate()
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     withAnimation(.easeInOut(duration: 0.25)) {
                         isHolding = false
                     }

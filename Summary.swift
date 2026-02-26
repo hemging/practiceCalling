@@ -7,7 +7,6 @@ struct SummaryView: View {
     let mode: PracticeMode
 
     @Environment(\.dismiss) var dismiss
-    @Environment(\.modelContext) private var modelContext
 
     @State private var scenario: ScenarioData = scenarios.randomElement()!
     @State private var tension: Double = 1
@@ -140,19 +139,20 @@ struct SummaryView: View {
         }
         .navigationBarBackButtonHidden(true)
         .background(BackSwipeEnabler())
-        .fullScreenCover(isPresented: $showCalling) {
+        .navigationDestination(isPresented: $showCalling) {
             CallingView(
                 scenario: scenario,
                 mode: mode,
                 tension: Int(tension),
-                concerns: Array(selectedConcerns),
-                onEnd: {
-                    dismiss()
-                }
+                concerns: Array(selectedConcerns)
             )
-            // fullScreenCover는 SwiftData modelContext를 자동 전달하지 않는 iOS 버그가 있어
-            // 동일한 container를 명시적으로 주입해서 WrapUpView에서 저장이 가능하게 함
-            .modelContainer(modelContext.container)
+        }
+        .onChange(of: showCalling) { isShowing in
+            // CallingView가 pop된 후 shouldGoHome이면 SummaryView도 닫아서 Home으로
+            if !isShowing && navPath.shouldGoHome {
+                navPath.shouldGoHome = false
+                dismiss()
+            }
         }
     }
 

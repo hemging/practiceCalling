@@ -1,5 +1,4 @@
 import SwiftUI
-import SwiftData
 
 // MARK: - WrapUpView
 
@@ -9,39 +8,13 @@ struct WrapUpView: View {
     let mode: PracticeMode
     let tension: Int
     let concerns: [String]
-    let onConfirm: () -> Void
-    var isReadOnly: Bool = false
-    var existingNote: String = ""
-    var record: PracticeRecord? = nil
+    let onConfirm: (String) -> Void
 
-    @Environment(\.modelContext) private var modelContext
     @State private var noteText = ""
     @FocusState private var isEditorFocused: Bool
-    @State private var isEditingNote: Bool = false
 
     private let primaryIndigo = Color.indigo
     private let sidePadding: CGFloat = 24
-
-    private func saveRecord() {
-        let record = PracticeRecord(
-            title: scenario.title,
-            partnerRole: scenario.partnerRole,
-            goal: scenario.goal,
-            mood: scenario.mood,
-            tension: tension,
-            concerns: concerns,
-            mode: mode == .script ? "script" : "prompt",
-            note: noteText
-        )
-        modelContext.insert(record)
-        do {
-            try modelContext.save()
-            let concernsStr = concerns.isEmpty ? "none" : concerns.joined(separator: ", ")
-            print("💾 [Data] Saved — \(record.title) | \(record.mode) | Tension: \(record.tension) | Concerns: \(concernsStr) | Note: \(noteText.isEmpty ? "(empty)" : noteText)")
-        } catch {
-            print("❌ [Data] Save failed: \(error)")
-        }
-    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -67,30 +40,14 @@ struct WrapUpView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.top, 16)
 
-                    // MARK: - Note to myself
+                    // MARK: - Note to Self
                     HStack(alignment: .center, spacing: 6) {
                         Text("Note to Self")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(.black)
-                        if isReadOnly {
-                            Button(action: {
-                                isEditingNote = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                                    isEditorFocused = true
-                                }
-                            }) {
-                                Image(systemName: "pencil")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(.indigo)
-                                    .frame(width: 24, height: 24)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            Text("(Optional)")
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundColor(Color(UIColor.systemGray))
-                        }
+                        Text("(Optional)")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundColor(Color(UIColor.systemGray))
                     }
                     .padding(.top, 52)
 
@@ -104,54 +61,26 @@ struct WrapUpView: View {
                                     .stroke(Color(UIColor.systemGray3), lineWidth: 1)
                             )
 
-                        if isReadOnly && !isEditingNote {
-                            // 읽기 전용 표시
-                            Text(noteText.isEmpty ? "—" : noteText)
+                        if noteText.isEmpty && !isEditorFocused {
+                            Text("How did that feel?")
                                 .font(.system(size: 15, weight: .regular))
-                                .foregroundColor(noteText.isEmpty ? Color(UIColor.systemGray) : .primary)
-                                .padding(.leading, 6)
-                                .padding(.trailing, 8)
+                                .foregroundColor(Color(UIColor.systemGray))
+                                .padding(.leading, 10)
+                                .padding(.trailing, 2)
                                 .padding(.top, 8)
-                        } else {
-                            // 편집 가능 (일반 WrapUp 또는 pencil 탭 후)
-                            if noteText.isEmpty && !isEditorFocused && !isReadOnly {
-                                Text("How did that feel?")
-                                    .font(.system(size: 15, weight: .regular))
-                                    .foregroundColor(Color(UIColor.systemGray))
-                                    .padding(.leading, 6)
-                                    .padding(.trailing, 2)
-                                    .padding(.top, 8)
-                                    .allowsHitTesting(false)
-                            }
-
-                            TextEditor(text: $noteText)
-                                .font(.system(size: 15))
-                                .scrollContentBackground(.hidden)
-                                .background(Color.clear)
-                                .padding(.leading, 4)
-                                .frame(width: 355, height: 92)
-                                .focused($isEditorFocused)
-                                .toolbar {
-                                    ToolbarItemGroup(placement: .keyboard) {
-                                        Spacer()
-                                        Button(action: { isEditorFocused = false }) {
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 14, weight: .semibold))
-                                                .foregroundColor(.blue)
-                                        }
-                                    }
-                                }
+                                .allowsHitTesting(false)
                         }
+
+                        TextEditor(text: $noteText)
+                            .font(.system(size: 15))
+                            .scrollContentBackground(.hidden)
+                            .background(Color.clear)
+                            .padding(.leading, 8)
+                            .padding(.trailing, 8)
+                            .frame(width: 355, height: 92)
+                            .focused($isEditorFocused)
                     }
                     .padding(.top, 8)
-                    .onChange(of: isEditorFocused) { newValue in
-                        if !newValue && isReadOnly && isEditingNote {
-                            record?.note = noteText
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                isEditingNote = false
-                            }
-                        }
-                    }
 
                     // MARK: - Tension
                     Text("Tension")
@@ -187,38 +116,32 @@ struct WrapUpView: View {
                     }
                 }
                 .padding(.horizontal, sidePadding)
-                .padding(.bottom, isReadOnly ? 40 : 110)
+                .padding(.bottom, 110)
             }
             .ignoresSafeArea(.keyboard)
             .onTapGesture { isEditorFocused = false }
 
-            // MARK: - Confirm 버튼
-            if !isReadOnly {
-                VStack(spacing: 0) {
-                    Button(action: {
-                        saveRecord()
-                        onConfirm()
-                    }) {
-                        Text("Complete")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(primaryIndigo)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 4)
-                    .padding(.top, 12)
-                    .background(Color(UIColor.systemGroupedBackground))
+            // MARK: - Complete 버튼
+            VStack(spacing: 0) {
+                Button(action: {
+                    onConfirm(noteText)
+                }) {
+                    Text("Confirm")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .background(primaryIndigo)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 4)
+                .padding(.top, 12)
+                .background(Color(UIColor.systemGroupedBackground))
             }
         }
         .ignoresSafeArea(.keyboard)
         .onAppear {
-            if isReadOnly {
-                noteText = existingNote
-            }
             UITextView.appearance().textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         }
     }
