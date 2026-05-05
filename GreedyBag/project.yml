@@ -1,0 +1,38 @@
+name: GreedyBag
+options:
+  bundleIdPrefix: com.hemging
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "15.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    ENABLE_PREVIEWS: YES
+
+targets:
+  GreedyBag:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources
+    info:
+      path: GreedyBag/Info.plist
+      properties:
+        CFBundleName: GreedyBag
+        CFBundleDisplayName: Greedy Bag
+        CFBundleIdentifier: com.hemging.greedybag
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: "물건을 찍어 담기 위해 카메라를 사용합니다"
+        NSPhotoLibraryUsageDescription: "갤러리에서 사진을 불러오기 위해 사용합니다"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hemging.greedybag
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: ""
